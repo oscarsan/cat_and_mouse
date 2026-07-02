@@ -553,17 +553,31 @@ function getMultiplayerLabel() {
   return `HUONE ${multiplayerRoom.code}`;
 }
 
+function getMultiplayerStatusText() {
+  if (!multiplayerRoom) {
+    return "EI HUONETTA";
+  }
+
+  const playerCount = Math.min(2, multiplayerPlayers.length + 1);
+  if (state === "playing") {
+    return `${getMultiplayerLabel()} - ${playerCount}/2`;
+  }
+
+  const action = multiplayerRoom.isOwner ? "ANNA KOODI TOISELLE" : "LIITYIT HUONEESEEN";
+  return `${action}: ${multiplayerRoom.code} - SULJE JA PAINA START`;
+}
+
 function updateMultiplayerUi() {
   const inRoom = Boolean(multiplayerRoom);
   if (multiplayerBadge) {
-    multiplayerBadge.textContent = inRoom ? getMultiplayerLabel() : "";
+    multiplayerBadge.textContent = inRoom ? getMultiplayerStatusText() : "";
     multiplayerBadge.classList.toggle("is-hidden", !inRoom || state !== "playing");
   }
   if (leaveRoomButton) {
     leaveRoomButton.classList.toggle("is-hidden", !inRoom);
   }
   if (multiplayerStatus && multiplayerPanel && !multiplayerPanel.classList.contains("is-hidden")) {
-    setMultiplayerStatus(inRoom ? getMultiplayerLabel() : "EI HUONETTA");
+    setMultiplayerStatus(getMultiplayerStatusText());
   }
 }
 
@@ -600,8 +614,11 @@ function enterMultiplayerRoom(room) {
     isOwner: Boolean(room.isOwner),
   };
   setSelectedStartLevel(multiplayerRoom.levelIndex, { syncRoom: false });
+  if (roomCodeInput) {
+    roomCodeInput.value = multiplayerRoom.code;
+  }
   subscribeMultiplayerRoom();
-  setMultiplayerStatus(getMultiplayerLabel());
+  setMultiplayerStatus(getMultiplayerStatusText());
   updateMultiplayerUi();
 }
 
@@ -636,6 +653,7 @@ function subscribeMultiplayerRoom() {
         facing: Number(roomPlayer.facing) >= 0 ? 1 : -1,
         levelIndex: Math.max(0, Math.floor(Number(roomPlayer.levelIndex) || 0)),
       }));
+    updateMultiplayerUi();
   }, (error) => {
     console.warn("Multiplayer room failed.", error);
     setMultiplayerStatus("HUONE EI TOIMI");
