@@ -10,6 +10,15 @@ const shopButton = document.getElementById("shopButton");
 const playShopButton = document.getElementById("playShopButton");
 const leaderboardButton = document.getElementById("leaderboardButton");
 const playLeaderboardButton = document.getElementById("playLeaderboardButton");
+const multiplayerButton = document.getElementById("multiplayerButton");
+const multiplayerBadge = document.getElementById("multiplayerBadge");
+const multiplayerPanel = document.getElementById("multiplayerPanel");
+const multiplayerCloseButton = document.getElementById("multiplayerCloseButton");
+const multiplayerStatus = document.getElementById("multiplayerStatus");
+const createRoomButton = document.getElementById("createRoomButton");
+const roomCodeInput = document.getElementById("roomCodeInput");
+const joinRoomButton = document.getElementById("joinRoomButton");
+const leaveRoomButton = document.getElementById("leaveRoomButton");
 const shopPanel = document.getElementById("shopPanel");
 const shopCloseButton = document.getElementById("shopCloseButton");
 const leaderboardPanel = document.getElementById("leaderboardPanel");
@@ -59,6 +68,7 @@ const SPACE_MONSTER_SPEED = 285;
 const SPACE_MONSTER_CATCH_DISTANCE = 58;
 const SPACE_MONSTER_PULI_INTERVAL = 1.15;
 const PROGRESS_STORAGE_KEY = "catAndMouseProgressV1";
+const MULTIPLAYER_SYNC_INTERVAL = 120;
 const START_CHEESE = 0;
 const PLAYER_NAME_MAX_LENGTH = 18;
 const OLD_TEST_CHEESE_GRANT = 30;
@@ -334,6 +344,10 @@ let selectedStartLevel = 0;
 let levelButtons = [];
 let showMoreShop = false;
 let leaderboardRequestId = 0;
+let multiplayerRoom = null;
+let multiplayerPlayers = [];
+let multiplayerUnsubscribe = null;
+let lastMultiplayerSyncAt = 0;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -478,8 +492,16 @@ async function loadCloudProgress() {
   }
 }
 
-function setSelectedStartLevel(levelIndex) {
+function setSelectedStartLevel(levelIndex, options = {}) {
   selectedStartLevel = clamp(levelIndex, 0, LEVELS.length - 1);
+  if (multiplayerRoom && options.syncRoom !== false) {
+    multiplayerRoom.levelIndex = selectedStartLevel;
+    if (multiplayerRoom.isOwner && cloudSave && cloudSave.updateMultiplayerRoomLevel) {
+      cloudSave.updateMultiplayerRoomLevel(multiplayerRoom.code, selectedStartLevel).catch((error) => {
+        console.warn("Room level update failed.", error);
+      });
+    }
+  }
   updateOverlayProgress();
 }
 
@@ -507,6 +529,244 @@ function updateOverlayProgress() {
   renderShopItems();
   drawShopPreview();
   updatePlayActionButtons();
+  updateMultiplayerUi();
+}
+
+function sanitizeRoomCode(code) {
+  return String(code || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+}
+
+function setMultiplayerStatus(message) {
+  if (multiplayerStatus) {
+    multiplayerStatus.textContent = message;
+  }
+}
+
+function getMultiplayerLabel() {
+  if (!multiplayerRoom) {
+    return "EI HUONETTA";
+  }
+
+  return `HUONE ${multiplayerRoom.code}`;
+}
+
+function updateMultiplayerUi() {
+  const inRoom = Boolean(multiplayerRoom);
+  if (multiplayerBadge) {
+    multiplayerBadge.textContent = inRoom ? getMultiplayerLabel() : "";
+    multiplayerBadge.classList.toggle("is-hidden", !inRoom || state !== "playing");
+  }
+  if (leaveRoomButton) {
+    leaveRoomButton.classList.toggle("is-hidden", !inRoom);
+  }
+  if (multiplayerStatus && multiplayerPanel && !multiplayerPanel.classList.contains("is-hidden")) {
+    setMultiplayerStatus(inRoom ? getMultiplayerLabel() : "EI HUONETTA");
+  }
+}
+
+function requirePlayerNameForMultiplayer() {
+  savePlayerNameFromInput();
+  if (hasPlayerName()) {
+    return true;
+  }
+
+  if (playerNameInput) {
+    playerNameInput.classList.add("is-needed");
+    playerNameInput.focus();
+  }
+  setMultiplayerStatus("KIRJOITA NIMI ENSIN");
+  return false;
+}
+
+function getMultiplayerPlayerState(roomState = state) {
+  return {
+    playerName: progress.playerName,
+    x: player.x,
+    y: player.y,
+    facing: player.facing,
+    levelIndex: currentLevelIndex,
+    state: roomState,
+  };
+}
+
+function enterMultiplayerRoom(room) {
+  multiplayerRoom = {
+    code: sanitizeRoomCode(room.code),
+    playerId: room.playerId,
+    levelIndex: clamp(room.levelIndex, 0, LEVELS.length - 1),
+    isOwner: Boolean(room.isOwner),
+  };
+  setSelectedStartLevel(multiplayerRoom.levelIndex, { syncRoom: false });
+  subscribeMultiplayerRoom();
+  setMultiplayerStatus(getMultiplayerLabel());
+  updateMultiplayerUi();
+}
+
+function subscribeMultiplayerRoom() {
+  if (!cloudSave || !cloudSave.watchMultiplayerRoom || !multiplayerRoom) {
+    return;
+  }
+
+  if (multiplayerUnsubscribe) {
+    multiplayerUnsubscribe();
+  }
+
+  multiplayerUnsubscribe = cloudSave.watchMultiplayerRoom(multiplayerRoom.code, ({ room, players, playerId }) => {
+    if (!multiplayerRoom) {
+      return;
+    }
+
+    if (room && typeof room.levelIndex === "number") {
+      const roomLevel = clamp(room.levelIndex, 0, LEVELS.length - 1);
+      multiplayerRoom.levelIndex = roomLevel;
+      if (state !== "playing" && selectedStartLevel !== roomLevel) {
+        setSelectedStartLevel(roomLevel, { syncRoom: false });
+      }
+    }
+
+    multiplayerPlayers = players
+      .filter((roomPlayer) => roomPlayer.id !== playerId)
+      .map((roomPlayer) => ({
+        ...roomPlayer,
+        x: Number(roomPlayer.x) || 0,
+        y: Number(roomPlayer.y) || 0,
+        facing: Number(roomPlayer.facing) >= 0 ? 1 : -1,
+        levelIndex: Math.max(0, Math.floor(Number(roomPlayer.levelIndex) || 0)),
+      }));
+  }, (error) => {
+    console.warn("Multiplayer room failed.", error);
+    setMultiplayerStatus("HUONE EI TOIMI");
+  });
+}
+
+function openMultiplayerPanel() {
+  if (!multiplayerPanel) {
+    return;
+  }
+
+  closeShop();
+  closeLeaderboard();
+  updateMultiplayerUi();
+  multiplayerPanel.classList.remove("is-hidden");
+}
+
+function closeMultiplayerPanel() {
+  if (multiplayerPanel) {
+    multiplayerPanel.classList.add("is-hidden");
+  }
+}
+
+async function createMultiplayerRoom() {
+  if (!cloudSave || !cloudSave.enabled || !cloudSave.createMultiplayerRoom) {
+    setMultiplayerStatus("PILVI EI OLE VALMIS");
+    return;
+  }
+  if (!requirePlayerNameForMultiplayer()) {
+    return;
+  }
+
+  setMultiplayerStatus("LUODAAN...");
+  if (createRoomButton) {
+    createRoomButton.disabled = true;
+  }
+  try {
+    const room = await cloudSave.createMultiplayerRoom({
+      playerName: progress.playerName,
+      levelIndex: selectedStartLevel,
+      x: player.x,
+      y: player.y,
+      facing: player.facing,
+    });
+    enterMultiplayerRoom(room);
+  } catch (error) {
+    console.warn("Room create failed.", error);
+    setMultiplayerStatus("HUONE EI SYNTYNYT");
+  } finally {
+    if (createRoomButton) {
+      createRoomButton.disabled = false;
+    }
+  }
+}
+
+async function joinMultiplayerRoom() {
+  if (!cloudSave || !cloudSave.enabled || !cloudSave.joinMultiplayerRoom) {
+    setMultiplayerStatus("PILVI EI OLE VALMIS");
+    return;
+  }
+  if (!requirePlayerNameForMultiplayer()) {
+    return;
+  }
+
+  const roomCode = sanitizeRoomCode(roomCodeInput ? roomCodeInput.value : "");
+  if (roomCode.length < 4) {
+    setMultiplayerStatus("KIRJOITA KOODI");
+    return;
+  }
+
+  setMultiplayerStatus("LIITYTAAN...");
+  if (joinRoomButton) {
+    joinRoomButton.disabled = true;
+  }
+  try {
+    const room = await cloudSave.joinMultiplayerRoom(roomCode, {
+      playerName: progress.playerName,
+      x: player.x,
+      y: player.y,
+      facing: player.facing,
+    });
+    enterMultiplayerRoom(room);
+  } catch (error) {
+    console.warn("Room join failed.", error);
+    setMultiplayerStatus("HUONETTA EI LOYTYNYT");
+  } finally {
+    if (joinRoomButton) {
+      joinRoomButton.disabled = false;
+    }
+  }
+}
+
+async function leaveMultiplayerRoom() {
+  const room = multiplayerRoom;
+  multiplayerRoom = null;
+  multiplayerPlayers = [];
+  if (multiplayerUnsubscribe) {
+    multiplayerUnsubscribe();
+    multiplayerUnsubscribe = null;
+  }
+  updateMultiplayerUi();
+  setMultiplayerStatus("EI HUONETTA");
+
+  if (room && cloudSave && cloudSave.leaveMultiplayerRoom) {
+    try {
+      await cloudSave.leaveMultiplayerRoom(room.code);
+    } catch (error) {
+      console.warn("Room leave failed.", error);
+    }
+  }
+}
+
+function syncMultiplayerState() {
+  if (
+    !multiplayerRoom ||
+    !cloudSave ||
+    !cloudSave.saveMultiplayerPlayer ||
+    state !== "playing"
+  ) {
+    return;
+  }
+
+  const now = performance.now();
+  if (now - lastMultiplayerSyncAt < MULTIPLAYER_SYNC_INTERVAL) {
+    return;
+  }
+  lastMultiplayerSyncAt = now;
+
+  cloudSave.saveMultiplayerPlayer(multiplayerRoom.code, getMultiplayerPlayerState("playing")).catch((error) => {
+    console.warn("Multiplayer sync failed.", error);
+  });
 }
 
 function buildLevelSelect() {
@@ -542,6 +802,7 @@ function openShop() {
     return;
   }
 
+  closeMultiplayerPanel();
   closeLeaderboard();
   updateOverlayProgress();
   if (state === "playing") {
@@ -636,6 +897,7 @@ async function openLeaderboard() {
     return;
   }
 
+  closeMultiplayerPanel();
   closeShop();
   const requestId = leaderboardRequestId + 1;
   leaderboardRequestId = requestId;
@@ -1154,11 +1416,14 @@ function startGame() {
   resumeAudio();
   closeShop();
   closeLeaderboard();
-  resetRun(selectedStartLevel);
+  closeMultiplayerPanel();
+  const startLevel = multiplayerRoom ? multiplayerRoom.levelIndex : selectedStartLevel;
+  resetRun(startLevel);
   state = "playing";
   overlay.classList.remove("is-panel-open");
   overlay.classList.add("is-hidden");
   updatePlayActionButtons();
+  syncMultiplayerState();
   canvas.focus();
 }
 
@@ -2341,7 +2606,9 @@ function update(dt) {
     updateCamera(dt);
   }
 
+  syncMultiplayerState();
   updatePlayActionButtons();
+  updateMultiplayerUi();
 }
 
 function roundedRect(x, y, width, height, radius) {
@@ -5042,6 +5309,76 @@ function drawMouse() {
   }
 }
 
+function drawMultiplayerPlayers() {
+  if (!multiplayerPlayers.length) {
+    return;
+  }
+
+  multiplayerPlayers
+    .filter((roomPlayer) => roomPlayer.levelIndex === currentLevelIndex)
+    .forEach(drawMultiplayerMouse);
+}
+
+function drawMultiplayerMouse(roomPlayer) {
+  const x = roomPlayer.x - cameraX;
+  const y = roomPlayer.y;
+  if (x < -120 || x > VIEW.width + 120) {
+    return;
+  }
+
+  ctx.save();
+  ctx.globalAlpha = roomPlayer.state === "playing" ? 0.95 : 0.65;
+  ctx.translate(x, y);
+  ctx.scale(roomPlayer.facing || 1, 1);
+
+  ctx.strokeStyle = "#2d6d9e";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-26, 24);
+  ctx.quadraticCurveTo(-48, 17, -55, 34);
+  ctx.stroke();
+
+  ctx.fillStyle = "#70b6e8";
+  ctx.beginPath();
+  ctx.ellipse(0, 18, 29, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#9dd2f2";
+  ctx.beginPath();
+  ctx.ellipse(24, 12, 18, 14, -0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#f2b7c5";
+  ctx.beginPath();
+  ctx.arc(20, 0, 10, 0, Math.PI * 2);
+  ctx.arc(31, 3, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#111b20";
+  ctx.beginPath();
+  ctx.arc(32, 9, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#f0a7b8";
+  ctx.beginPath();
+  ctx.ellipse(42, 16, 4.5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const name = sanitizePlayerName(roomPlayer.playerName) || "Pelaaja";
+  ctx.save();
+  ctx.font = "900 13px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const labelWidth = Math.min(150, Math.max(54, ctx.measureText(name).width + 18));
+  roundedRect(x - labelWidth / 2, y - 34, labelWidth, 24, 8);
+  ctx.fillStyle = "rgba(37, 69, 85, 0.82)";
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(name, x, y - 22);
+  ctx.restore();
+}
+
 function drawCage(x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -5468,6 +5805,7 @@ function draw() {
   bananas.forEach(drawBanana);
   catLasers.forEach(drawCatLaser);
   cats.forEach(drawCat);
+  drawMultiplayerPlayers();
   drawMouse();
   drawPointerSpark();
   drawLives();
@@ -5484,6 +5822,11 @@ function frame(now) {
 }
 
 window.addEventListener("resize", resizeCanvas);
+window.addEventListener("pagehide", () => {
+  if (multiplayerRoom && cloudSave && cloudSave.leaveMultiplayerRoom) {
+    cloudSave.leaveMultiplayerRoom(multiplayerRoom.code);
+  }
+});
 canvas.addEventListener("pointermove", handlePointerMove);
 canvas.addEventListener("pointerdown", handlePointerDown);
 window.addEventListener("keydown", (event) => {
@@ -5503,7 +5846,32 @@ if (playerNameInput) {
   });
   playerNameInput.addEventListener("change", savePlayerNameFromInput);
 }
+if (roomCodeInput) {
+  roomCodeInput.addEventListener("input", () => {
+    roomCodeInput.value = sanitizeRoomCode(roomCodeInput.value);
+  });
+  roomCodeInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      joinMultiplayerRoom();
+    }
+  });
+}
 startButton.addEventListener("click", startGame);
+if (multiplayerButton) {
+  multiplayerButton.addEventListener("click", openMultiplayerPanel);
+}
+if (multiplayerCloseButton) {
+  multiplayerCloseButton.addEventListener("click", closeMultiplayerPanel);
+}
+if (createRoomButton) {
+  createRoomButton.addEventListener("click", createMultiplayerRoom);
+}
+if (joinRoomButton) {
+  joinRoomButton.addEventListener("click", joinMultiplayerRoom);
+}
+if (leaveRoomButton) {
+  leaveRoomButton.addEventListener("click", leaveMultiplayerRoom);
+}
 if (shopButton) {
   shopButton.addEventListener("click", openShop);
 }

@@ -124,6 +124,8 @@ Railway
 - Näytä kaksi pelaajaa samassa tasossa.
 - Ei vielä kissoja serverillä.
 
+Toteutus nyt: vaihe 1 käyttää Firestorea kevyenä prototyyppinä. Se riittää huonekoodiin ja toisen pelaajan näyttämiseen, mutta ei ole lopullinen nopea peliserveri.
+
 ### Vaihe 2: pelaajien liike serverille
 
 - Pelaaja lähettää inputin serverille.

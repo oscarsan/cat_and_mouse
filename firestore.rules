@@ -25,6 +25,42 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == playerId;
     }
 
+    match /rooms/{roomCode} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['code', 'createdBy', 'levelIndex', 'createdAt', 'updatedAt'])
+        && request.resource.data.code == roomCode
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.levelIndex is int
+        && request.resource.data.levelIndex >= 0
+        && request.resource.data.levelIndex <= 20;
+      allow update: if signedIn()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['code', 'createdBy', 'levelIndex', 'createdAt', 'updatedAt'])
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.levelIndex is int
+        && request.resource.data.levelIndex >= 0
+        && request.resource.data.levelIndex <= 20;
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /players/{playerId} {
+        allow read: if signedIn();
+        allow create, update: if signedIn()
+          && request.auth.uid == playerId
+          && exists(/databases/$(database)/documents/rooms/$(roomCode))
+          && request.resource.data.keys().hasOnly(['playerName', 'x', 'y', 'facing', 'levelIndex', 'state', 'updatedAt'])
+          && request.resource.data.playerName is string
+          && request.resource.data.playerName.size() > 0
+          && request.resource.data.playerName.size() <= 18
+          && request.resource.data.levelIndex is int
+          && request.resource.data.levelIndex >= 0
+          && request.resource.data.levelIndex <= 20;
+        allow delete: if signedIn() && request.auth.uid == playerId;
+      }
+    }
+
     match /levels/{levelId} {
       allow read: if resource.data.isPublic == true
         || (signedIn() && resource.data.ownerId == request.auth.uid);

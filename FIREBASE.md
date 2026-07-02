@@ -26,7 +26,14 @@ Leaderboard rows are stored at:
 leaderboard/{playerId}
 ```
 
-The current game saves player name, cheese, finished levels, owned shop items, equipped shop items, and a public leaderboard row with only player name and cheese count.
+Multiplayer room rows are stored at:
+
+```text
+rooms/{roomCode}
+rooms/{roomCode}/players/{playerId}
+```
+
+The current game saves player name, cheese, finished levels, owned shop items, equipped shop items, a public leaderboard row with only player name and cheese count, and temporary multiplayer room player positions.
 
 ## Test it
 
@@ -54,4 +61,4 @@ players/{playerId}
 
 The player name is saved as `playerName`, so the player list is easier to read in Firebase.
 
-For the leaderboard, paste the newest `firestore.rules` into Firebase Rules. The leaderboard is public to read, but each player can only write their own row.
+For the leaderboard and multiplayer rooms, paste the newest `firestore.rules` into Firebase Rules. The leaderboard is public to read, but each player can only write their own row. Multiplayer rooms are readable by signed-in players, and each player can only write their own position row.

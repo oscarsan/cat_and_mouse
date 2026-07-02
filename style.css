@@ -40,6 +40,26 @@ body {
   touch-action: none;
 }
 
+.multiplayer-badge {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 2;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 3px solid rgb(255 255 255 / 0.62);
+  border-radius: 8px;
+  background: rgb(37 69 85 / 0.82);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgb(7 28 25 / 0.24);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.multiplayer-badge.is-hidden {
+  display: none;
+}
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -64,7 +84,7 @@ body {
   background: rgb(12 30 26 / 0.44);
 }
 
-.overlay.is-panel-open > :not(.shop-panel):not(.leaderboard-panel) {
+.overlay.is-panel-open > :not(.shop-panel):not(.leaderboard-panel):not(.multiplayer-panel) {
   display: none;
 }
 
@@ -224,6 +244,7 @@ body {
 }
 
 .shop-button,
+.multiplayer-button,
 .leaderboard-button {
   appearance: none;
   display: grid;
@@ -236,6 +257,11 @@ body {
   box-shadow: 0 7px 0 #146b31, 0 16px 30px rgb(11 47 28 / 0.24);
   cursor: pointer;
   padding: 0;
+}
+
+.multiplayer-button {
+  background: #d95578;
+  box-shadow: 0 7px 0 #99364f, 0 16px 30px rgb(79 18 38 / 0.22);
 }
 
 .leaderboard-button {
@@ -258,6 +284,7 @@ body {
 }
 
 .shop-button:active,
+.multiplayer-button:active,
 .leaderboard-button:active {
   transform: translateY(5px);
 }
@@ -270,7 +297,12 @@ body {
   box-shadow: 0 2px 0 #1c5f9e, 0 9px 20px rgb(11 47 71 / 0.2);
 }
 
+.multiplayer-button:active {
+  box-shadow: 0 2px 0 #99364f, 0 9px 20px rgb(79 18 38 / 0.2);
+}
+
 .shop-button:focus-visible,
+.multiplayer-button:focus-visible,
 .leaderboard-button:focus-visible,
 .shop-close-button:focus-visible,
 .shop-item:focus-visible {
@@ -374,6 +406,60 @@ body {
   height: 17px;
 }
 
+.multiplayer-image {
+  position: relative;
+  width: 52px;
+  height: 42px;
+}
+
+.multiplayer-head {
+  position: absolute;
+  bottom: 3px;
+  width: 30px;
+  height: 27px;
+  border: 3px solid #5e2436;
+  border-radius: 50% 50% 45% 45%;
+  background: #f6d7df;
+}
+
+.multiplayer-head::before,
+.multiplayer-head::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 12px;
+  height: 13px;
+  border: 3px solid #5e2436;
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0;
+  background: #f6d7df;
+}
+
+.multiplayer-head::before {
+  left: 1px;
+  transform: rotate(-18deg);
+}
+
+.multiplayer-head::after {
+  right: 1px;
+  transform: rotate(18deg);
+}
+
+.multiplayer-head-left {
+  left: 0;
+}
+
+.multiplayer-head-right {
+  right: 0;
+  background: #d8ecff;
+  transform: translateY(-5px);
+}
+
+.multiplayer-head-right::before,
+.multiplayer-head-right::after {
+  background: #d8ecff;
+}
+
 .shop-panel {
   position: absolute;
   inset: 36px;
@@ -399,6 +485,7 @@ body {
 }
 
 .shop-panel.is-hidden,
+.multiplayer-panel.is-hidden,
 .leaderboard-panel.is-hidden {
   display: none;
 }
@@ -524,6 +611,116 @@ body {
   outline-offset: 4px;
 }
 
+.multiplayer-panel {
+  position: absolute;
+  inset: 36px;
+  display: grid;
+  grid-template-rows: auto auto auto auto auto;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  width: min(calc(100% - 72px), 500px);
+  height: fit-content;
+  max-height: calc(100% - 72px);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  border: 4px solid rgb(255 255 255 / 0.72);
+  border-radius: 8px;
+  background: rgb(87 49 77 / 0.96);
+  box-shadow: 0 24px 60px rgb(38 11 27 / 0.45);
+  color: #ffffff;
+  z-index: 3;
+}
+
+.multiplayer-title {
+  padding-right: 48px;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 2px 8px rgb(38 11 27 / 0.35);
+}
+
+.multiplayer-status {
+  min-height: 36px;
+  width: min(100%, 360px);
+  padding: 8px 12px;
+  border: 3px solid rgb(255 255 255 / 0.5);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 15px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.multiplayer-primary-button,
+.multiplayer-small-button {
+  appearance: none;
+  min-height: 46px;
+  border: 3px solid rgb(255 255 255 / 0.62);
+  border-radius: 8px;
+  background: #28a64c;
+  color: #ffffff;
+  box-shadow: inset 0 -5px 0 rgb(12 92 40 / 0.22);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0;
+  padding: 0 16px;
+}
+
+.multiplayer-primary-button {
+  width: min(100%, 260px);
+}
+
+.multiplayer-small-button {
+  min-width: 104px;
+}
+
+.multiplayer-primary-button:disabled,
+.multiplayer-small-button:disabled {
+  cursor: not-allowed;
+  filter: saturate(0.55);
+  opacity: 0.7;
+}
+
+.multiplayer-primary-button:focus-visible,
+.multiplayer-small-button:focus-visible,
+.room-code-input:focus-visible {
+  outline: 4px solid #f8e46d;
+  outline-offset: 4px;
+}
+
+.join-room-row {
+  display: flex;
+  width: min(100%, 360px);
+  gap: 10px;
+}
+
+.room-code-input {
+  min-width: 0;
+  flex: 1;
+  min-height: 46px;
+  border: 3px solid rgb(255 255 255 / 0.62);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.9);
+  color: #234237;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0 10px;
+}
+
+.multiplayer-small-button.is-hidden {
+  display: none;
+}
+
 .leaderboard-panel {
   position: absolute;
   inset: 36px;
@@ -620,6 +817,14 @@ body {
 }
 
 @media (max-width: 640px) {
+  .multiplayer-badge {
+    left: 9px;
+    top: 9px;
+    min-height: 30px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
   .overlay {
     gap: 12px;
   }
@@ -702,6 +907,37 @@ body {
   .shop-more-button {
     min-height: 36px;
     font-size: 11px;
+  }
+
+  .multiplayer-panel {
+    inset: 10px;
+    width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+    padding: 18px 10px 12px;
+  }
+
+  .multiplayer-title {
+    font-size: 20px;
+  }
+
+  .multiplayer-status {
+    font-size: 13px;
+  }
+
+  .join-room-row {
+    gap: 7px;
+  }
+
+  .room-code-input,
+  .multiplayer-primary-button,
+  .multiplayer-small-button {
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  .multiplayer-small-button {
+    min-width: 86px;
+    padding: 0 10px;
   }
 
   .leaderboard-panel {

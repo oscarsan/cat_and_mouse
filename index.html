@@ -9,6 +9,7 @@
   <body>
     <main class="game-shell">
       <canvas id="game" aria-label="Cat and Mouse"></canvas>
+      <div id="multiplayerBadge" class="multiplayer-badge is-hidden" aria-label="Moninpelihuone"></div>
       <div class="play-actions">
         <button id="playLeaderboardButton" class="leaderboard-button play-action-button is-hidden" type="button" aria-label="Tulostaulu">
           <span class="leaderboard-image" aria-hidden="true">
@@ -35,6 +36,12 @@
         </div>
         <button id="startButton" class="start-button" type="button">START</button>
         <div class="menu-actions">
+          <button id="multiplayerButton" class="multiplayer-button" type="button" aria-label="Moninpeli">
+            <span class="multiplayer-image" aria-hidden="true">
+              <span class="multiplayer-head multiplayer-head-left"></span>
+              <span class="multiplayer-head multiplayer-head-right"></span>
+            </span>
+          </button>
           <button id="leaderboardButton" class="leaderboard-button" type="button" aria-label="Tulostaulu">
             <span class="leaderboard-image" aria-hidden="true">
               <span class="leaderboard-bar leaderboard-bar-left"></span>
@@ -49,6 +56,17 @@
               <span class="shop-door"></span>
             </span>
           </button>
+        </div>
+        <div id="multiplayerPanel" class="multiplayer-panel is-hidden" role="dialog" aria-label="Moninpeli">
+          <button id="multiplayerCloseButton" class="shop-close-button" type="button" aria-label="Sulje moninpeli">X</button>
+          <div class="multiplayer-title">MONINPELI</div>
+          <div id="multiplayerStatus" class="multiplayer-status">EI HUONETTA</div>
+          <button id="createRoomButton" class="multiplayer-primary-button" type="button">LUO HUONE</button>
+          <div class="join-room-row">
+            <input id="roomCodeInput" class="room-code-input" type="text" maxlength="6" autocomplete="off" aria-label="Huonekoodi" placeholder="KOODI">
+            <button id="joinRoomButton" class="multiplayer-small-button" type="button">LIITY</button>
+          </div>
+          <button id="leaveRoomButton" class="multiplayer-small-button is-hidden" type="button">POISTU HUONEESTA</button>
         </div>
         <div id="shopPanel" class="shop-panel is-hidden" role="dialog" aria-label="Hiiren kauppa">
           <button id="shopCloseButton" class="shop-close-button" type="button" aria-label="Sulje kauppa">X</button>

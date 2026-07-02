@@ -5,6 +5,16 @@
     loadProgress: async () => null,
     saveProgress: async () => {},
     loadLeaderboard: async () => [],
+    createMultiplayerRoom: async () => {
+      throw new Error("Cloud save is not ready.");
+    },
+    joinMultiplayerRoom: async () => {
+      throw new Error("Cloud save is not ready.");
+    },
+    watchMultiplayerRoom: () => () => {},
+    saveMultiplayerPlayer: async () => {},
+    updateMultiplayerRoomLevel: async () => {},
+    leaveMultiplayerRoom: async () => {},
   };
 
   function hasFirebaseConfig(config) {
@@ -42,6 +52,38 @@
     return {
       playerName: playerName || "Pelaaja",
       cheeseCount: Math.max(0, Math.floor(Number(progress.cheeseCount) || 0)),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+    };
+  }
+
+  function sanitizeRoomCode(code) {
+    return String(code || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+  }
+
+  function createRoomCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let index = 0; index < 6; index += 1) {
+      code += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return code;
+  }
+
+  function sanitizePlayerName(name) {
+    return String(name || "").replace(/\s+/g, " ").trim().slice(0, 18) || "Pelaaja";
+  }
+
+  function copyPlayerState(state) {
+    return {
+      playerName: sanitizePlayerName(state.playerName),
+      x: Math.round((Number(state.x) || 0) * 10) / 10,
+      y: Math.round((Number(state.y) || 0) * 10) / 10,
+      facing: Number(state.facing) >= 0 ? 1 : -1,
+      levelIndex: Math.max(0, Math.floor(Number(state.levelIndex) || 0)),
+      state: typeof state.state === "string" ? state.state.slice(0, 20) : "menu",
       updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
     };
   }
@@ -139,11 +181,146 @@
     });
   }
 
+  async function createMultiplayerRoom(options) {
+    await ready;
+    if (!playerId) {
+      throw new Error("Cloud save is not ready.");
+    }
+
+    let code = createRoomCode();
+    let roomRef = db.collection("rooms").doc(code);
+    let snapshot = await roomRef.get();
+    for (let attempt = 0; snapshot.exists && attempt < 6; attempt += 1) {
+      code = createRoomCode();
+      roomRef = db.collection("rooms").doc(code);
+      snapshot = await roomRef.get();
+    }
+    if (snapshot.exists) {
+      throw new Error("Could not create a room code.");
+    }
+
+    const levelIndex = Math.max(0, Math.floor(Number(options.levelIndex) || 0));
+    await roomRef.set({
+      code,
+      createdBy: playerId,
+      levelIndex,
+      createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+    });
+
+    await saveMultiplayerPlayer(code, {
+      playerName: options.playerName,
+      x: options.x,
+      y: options.y,
+      facing: options.facing,
+      levelIndex,
+      state: "room",
+    });
+
+    return { code, playerId, levelIndex, isOwner: true };
+  }
+
+  async function joinMultiplayerRoom(code, options) {
+    await ready;
+    if (!playerId) {
+      throw new Error("Cloud save is not ready.");
+    }
+
+    const roomCode = sanitizeRoomCode(code);
+    const roomRef = db.collection("rooms").doc(roomCode);
+    const snapshot = await roomRef.get();
+    if (!snapshot.exists) {
+      throw new Error("Room not found.");
+    }
+
+    const room = snapshot.data();
+    const levelIndex = Math.max(0, Math.floor(Number(room.levelIndex) || 0));
+    await saveMultiplayerPlayer(roomCode, {
+      playerName: options.playerName,
+      x: options.x,
+      y: options.y,
+      facing: options.facing,
+      levelIndex,
+      state: "room",
+    });
+
+    return { code: roomCode, playerId, levelIndex, isOwner: room.createdBy === playerId };
+  }
+
+  function watchMultiplayerRoom(code, onChange, onError) {
+    const roomCode = sanitizeRoomCode(code);
+    const roomRef = db.collection("rooms").doc(roomCode);
+    const playersRef = roomRef.collection("players");
+    let roomData = null;
+    let players = [];
+
+    function emit() {
+      onChange({
+        room: roomData,
+        players,
+        playerId,
+      });
+    }
+
+    const unsubscribeRoom = roomRef.onSnapshot((snapshot) => {
+      roomData = snapshot.exists ? { code: roomCode, ...snapshot.data() } : null;
+      emit();
+    }, onError);
+
+    const unsubscribePlayers = playersRef.onSnapshot((snapshot) => {
+      players = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      emit();
+    }, onError);
+
+    return () => {
+      unsubscribeRoom();
+      unsubscribePlayers();
+    };
+  }
+
+  async function saveMultiplayerPlayer(code, state) {
+    await ready;
+    if (!playerId) {
+      return;
+    }
+
+    const roomCode = sanitizeRoomCode(code);
+    await db.collection("rooms").doc(roomCode).collection("players").doc(playerId)
+      .set(copyPlayerState(state), { merge: true });
+  }
+
+  async function updateMultiplayerRoomLevel(code, levelIndex) {
+    await ready;
+    if (!playerId) {
+      return;
+    }
+
+    await db.collection("rooms").doc(sanitizeRoomCode(code)).set({
+      levelIndex: Math.max(0, Math.floor(Number(levelIndex) || 0)),
+      updatedAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+
+  async function leaveMultiplayerRoom(code) {
+    await ready;
+    if (!playerId) {
+      return;
+    }
+
+    await db.collection("rooms").doc(sanitizeRoomCode(code)).collection("players").doc(playerId).delete();
+  }
+
   window.catAndMouseCloudSave = {
     enabled: true,
     ready,
     loadProgress,
     saveProgress,
     loadLeaderboard,
+    createMultiplayerRoom,
+    joinMultiplayerRoom,
+    watchMultiplayerRoom,
+    saveMultiplayerPlayer,
+    updateMultiplayerRoomLevel,
+    leaveMultiplayerRoom,
   };
 })();
