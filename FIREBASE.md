@@ -62,3 +62,20 @@ players/{playerId}
 The player name is saved as `playerName`, so the player list is easier to read in Firebase.
 
 For the leaderboard and multiplayer rooms, paste the newest `firestore.rules` into Firebase Rules. The leaderboard is public to read, but each player can only write their own row. Multiplayer rooms are readable by signed-in players, and each player can only write their own position row.
+
+## Localhost testing
+
+If local testing says `Cloud save is not ready`, check the browser console with:
+
+```js
+await window.catAndMouseCloudSave.ready
+```
+
+If the real error mentions API key restrictions or referrers, add your local test address to the browser API key's Website restrictions in Google Cloud Console. Use the exact port you are running, for example:
+
+```text
+http://localhost:8026/*
+http://127.0.0.1:8026/*
+```
+
+Firebase Authentication also needs `localhost` in Authentication settings, Authorized domains. Firebase usually adds it by default, but it is worth checking.

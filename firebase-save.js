@@ -115,6 +115,7 @@
   }
 
   let playerId = null;
+  let readyError = null;
 
   const ready = auth.signInAnonymously()
     .then((credential) => {
@@ -122,9 +123,18 @@
       return { enabled: true, playerId };
     })
     .catch((error) => {
+      readyError = error;
       console.warn("Cloud save is not ready.", error);
       return { enabled: false, error };
     });
+
+  async function requirePlayerId() {
+    await ready;
+    if (!playerId) {
+      throw readyError || new Error("Cloud save is not ready.");
+    }
+    return playerId;
+  }
 
   async function loadProgress() {
     await ready;
@@ -182,10 +192,7 @@
   }
 
   async function createMultiplayerRoom(options) {
-    await ready;
-    if (!playerId) {
-      throw new Error("Cloud save is not ready.");
-    }
+    await requirePlayerId();
 
     let code = createRoomCode();
     let roomRef = db.collection("rooms").doc(code);
@@ -221,10 +228,7 @@
   }
 
   async function joinMultiplayerRoom(code, options) {
-    await ready;
-    if (!playerId) {
-      throw new Error("Cloud save is not ready.");
-    }
+    await requirePlayerId();
 
     const roomCode = sanitizeRoomCode(code);
     const roomRef = db.collection("rooms").doc(roomCode);
