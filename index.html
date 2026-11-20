@@ -36,6 +36,10 @@
         </div>
         <button id="startButton" class="start-button" type="button">START</button>
         <div class="menu-actions">
+          <button id="homeButton" class="home-button" type="button" aria-haspopup="dialog" aria-controls="homeDialog">
+            <span class="home-image" aria-hidden="true"></span>
+            Koti
+          </button>
           <button id="multiplayerButton" class="multiplayer-button" type="button" aria-label="Moninpeli">
             <span class="multiplayer-image" aria-hidden="true">
               <span class="multiplayer-head multiplayer-head-left"></span>
@@ -83,6 +87,24 @@
           <div id="leaderboardList" class="leaderboard-list" aria-label="Parhaat pelaajat"></div>
         </div>
       </div>
+      <dialog id="homeDialog" class="home-dialog" aria-labelledby="homeTitle">
+        <div class="home-header">
+          <h2 id="homeTitle">Hiiren koti</h2>
+          <form method="dialog">
+            <button class="home-back-button" type="submit" autofocus>Takaisin</button>
+          </form>
+        </div>
+        <div class="home-scene">
+          <img src="assets/hiiren-koti.jpg" width="1440" height="810" alt="" draggable="false">
+          <canvas id="homeCanvas" width="640" height="360" aria-hidden="true"></canvas>
+        </div>
+        <div class="home-activities">
+          <button type="button" data-home-activity="bed">Sänky</button>
+          <button type="button" data-home-activity="window">Ikkuna</button>
+          <button type="button" data-home-activity="table">Juustopöytä</button>
+        </div>
+        <p id="homeStatus" class="home-status" role="status"></p>
+      </dialog>
     </main>
     <script src="firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>

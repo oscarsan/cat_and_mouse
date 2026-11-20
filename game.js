@@ -6,6 +6,11 @@ const startButton = document.getElementById("startButton");
 const playerNameInput = document.getElementById("playerNameInput");
 const levelSelect = document.getElementById("levelSelect");
 const cheeseCount = document.getElementById("cheeseCount");
+const homeButton = document.getElementById("homeButton");
+const homeDialog = document.getElementById("homeDialog");
+const homeCanvas = document.getElementById("homeCanvas");
+const homeStatus = document.getElementById("homeStatus");
+const homeCtx = homeCanvas.getContext("2d");
 const shopButton = document.getElementById("shopButton");
 const playShopButton = document.getElementById("playShopButton");
 const leaderboardButton = document.getElementById("leaderboardButton");
@@ -75,6 +80,11 @@ const OLD_TEST_CHEESE_GRANT = 30;
 const ALL_LEVELS_CHEESE_BONUS = 5;
 const SHOP_PRICE = 5;
 const MORE_SHOP_UNLOCK_CHEESE = 10;
+const HOME_ACTIVITIES = {
+  bed: { x: 120, area: [6, 128, 235, 255], message: "Hiiri otti pienet nokoset.", symbol: "Zz" },
+  window: { x: 320, area: [226, 23, 414, 215], message: "Hiiri katseli metsään.", symbol: "✦" },
+  table: { x: 540, area: [446, 135, 628, 256], message: "Rouskis! Hiiri söi palan juustoa.", symbol: "♥" },
+};
 const BASE_SHOP_ITEMS = [
   { id: "cap", name: "LIPPI", category: "hat" },
   { id: "cowboy", name: "COWBOY", category: "hat" },
@@ -348,6 +358,13 @@ let multiplayerRoom = null;
 let multiplayerPlayers = [];
 let multiplayerUnsubscribe = null;
 let lastMultiplayerSyncAt = 0;
+const homeMouse = {
+  x: 320,
+  targetX: 320,
+  facing: 1,
+  activity: null,
+  reactionTime: 0,
+};
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -1082,17 +1099,11 @@ function drawShopPreview() {
   shopCtx.save();
   shopCtx.translate(128, 84);
   shopCtx.scale(1.55, 1.55);
-  drawShopMouse(shopCtx);
-  if (progress.equippedItems.hat) {
-    drawHatShape(shopCtx, progress.equippedItems.hat, 25, -7, 0.7);
-  }
-  if (progress.equippedItems.jewelry) {
-    drawJewelryShape(shopCtx, progress.equippedItems.jewelry, 22, 22, 0.55);
-  }
+  drawDressedMouse(shopCtx);
   shopCtx.restore();
 }
 
-function drawShopMouse(target) {
+function drawDressedMouse(target) {
   target.strokeStyle = "#7d8386";
   target.lineWidth = 4;
   target.lineCap = "round";
@@ -1136,6 +1147,85 @@ function drawShopMouse(target) {
   target.beginPath();
   target.ellipse(42, 16, 4.5, 3.2, 0, 0, Math.PI * 2);
   target.fill();
+
+  if (progress.equippedItems.hat) {
+    drawHatShape(target, progress.equippedItems.hat, 25, -7, 0.7);
+  }
+  if (progress.equippedItems.jewelry) {
+    drawJewelryShape(target, progress.equippedItems.jewelry, 22, 22, 0.55);
+  }
+}
+
+function openHome() {
+  closeMultiplayerPanel();
+  closeShop();
+  closeLeaderboard();
+  homeMouse.x = homeCanvas.width / 2;
+  homeMouse.facing = 1;
+  moveHomeMouse(homeMouse.x);
+  homeDialog.showModal();
+  drawHomeMouse(false);
+}
+
+function moveHomeMouse(x, activity = null) {
+  homeMouse.targetX = clamp(x, 58, homeCanvas.width - 58);
+  homeMouse.activity = activity;
+  homeMouse.reactionTime = 0;
+  homeStatus.textContent = activity ? "Hiiri on matkalla." : "Napauta huonetta tai valitse paikka.";
+}
+
+function updateHome(dt) {
+  const distance = homeMouse.targetX - homeMouse.x;
+  const step = 290 * dt;
+  if (distance !== 0) {
+    homeMouse.facing = Math.sign(distance);
+    homeMouse.x = Math.abs(distance) <= step ? homeMouse.targetX : homeMouse.x + homeMouse.facing * step;
+  }
+
+  const walking = homeMouse.x !== homeMouse.targetX;
+  if (!walking && homeMouse.activity) {
+    if (homeMouse.reactionTime === 0) {
+      homeStatus.textContent = homeMouse.activity.message;
+      homeMouse.reactionTime = 1;
+    } else {
+      homeMouse.reactionTime = Math.max(0, homeMouse.reactionTime - dt);
+      if (homeMouse.reactionTime === 0) {
+        homeMouse.activity = null;
+      }
+    }
+  }
+  drawHomeMouse(walking);
+}
+
+function drawHomeMouse(walking) {
+  homeCtx.clearRect(0, 0, homeCanvas.width, homeCanvas.height);
+  const bounce = walking ? Math.abs(Math.sin(homeMouse.x * 0.16)) * 4 : 0;
+
+  homeCtx.fillStyle = "rgb(72 33 11 / 0.27)";
+  homeCtx.beginPath();
+  homeCtx.ellipse(homeMouse.x, 316, 36, 6, 0, 0, Math.PI * 2);
+  homeCtx.fill();
+
+  homeCtx.save();
+  homeCtx.translate(homeMouse.x, 281 - bounce);
+  homeCtx.scale(homeMouse.facing, 1);
+  drawDressedMouse(homeCtx);
+  homeCtx.restore();
+
+  if (homeMouse.reactionTime > 0) {
+    homeCtx.save();
+    homeCtx.globalAlpha = Math.min(1, homeMouse.reactionTime * 3);
+    homeCtx.font = "900 24px system-ui, sans-serif";
+    homeCtx.textAlign = "center";
+    homeCtx.lineJoin = "round";
+    homeCtx.lineWidth = 4;
+    homeCtx.strokeStyle = "#73401f";
+    homeCtx.fillStyle = "#fff2a3";
+    const y = 246 + homeMouse.reactionTime * 18;
+    homeCtx.strokeText(homeMouse.activity.symbol, homeMouse.x, y);
+    homeCtx.fillText(homeMouse.activity.symbol, homeMouse.x, y);
+    homeCtx.restore();
+  }
 }
 
 function completeLevel(levelIndex) {
@@ -5836,6 +5926,9 @@ function frame(now) {
   lastTime = now;
   update(dt);
   draw();
+  if (homeDialog.open) {
+    updateHome(dt);
+  }
   requestAnimationFrame(frame);
 }
 
@@ -5875,6 +5968,27 @@ if (roomCodeInput) {
   });
 }
 startButton.addEventListener("click", startGame);
+homeButton.addEventListener("click", openHome);
+homeCanvas.addEventListener("click", (event) => {
+  const bounds = homeCanvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * homeCanvas.width / bounds.width;
+  const y = (event.clientY - bounds.top) * homeCanvas.height / bounds.height;
+  const activity = Object.values(HOME_ACTIVITIES).find(({ area: [left, top, right, bottom] }) => (
+    x >= left && x <= right && y >= top && y <= bottom
+  ));
+  moveHomeMouse(activity ? activity.x : x, activity);
+});
+homeDialog.querySelectorAll("[data-home-activity]").forEach((button) => {
+  const activity = HOME_ACTIVITIES[button.dataset.homeActivity];
+  button.addEventListener("click", () => moveHomeMouse(activity.x, activity));
+});
+homeDialog.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    const distance = event.key === "ArrowLeft" ? -42 : 42;
+    moveHomeMouse(homeMouse.targetX + distance);
+  }
+});
 if (multiplayerButton) {
   multiplayerButton.addEventListener("click", openMultiplayerPanel);
 }

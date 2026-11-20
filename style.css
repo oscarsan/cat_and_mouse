@@ -245,7 +245,8 @@ body {
 
 .shop-button,
 .multiplayer-button,
-.leaderboard-button {
+.leaderboard-button,
+.home-button {
   appearance: none;
   display: grid;
   place-items: center;
@@ -257,6 +258,38 @@ body {
   box-shadow: 0 7px 0 #146b31, 0 16px 30px rgb(11 47 28 / 0.24);
   cursor: pointer;
   padding: 0;
+}
+
+.menu-actions > button {
+  width: min(84px, 20vw);
+}
+
+.home-button {
+  align-content: center;
+  gap: 2px;
+  background: #edab49;
+  color: #422713;
+  box-shadow: 0 7px 0 #a66224, 0 16px 30px rgb(83 40 13 / 0.24);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.home-image {
+  position: relative;
+  width: 32px;
+  height: 26px;
+  clip-path: polygon(50% 0, 100% 44%, 89% 44%, 89% 100%, 11% 100%, 11% 44%, 0 44%);
+  background: #fff2cd;
+}
+
+.home-image::after {
+  content: "";
+  position: absolute;
+  inset: auto 11px 0;
+  height: 11px;
+  border-radius: 5px 5px 0 0;
+  background: #855023;
 }
 
 .multiplayer-button {
@@ -285,7 +318,8 @@ body {
 
 .shop-button:active,
 .multiplayer-button:active,
-.leaderboard-button:active {
+.leaderboard-button:active,
+.home-button:active {
   transform: translateY(5px);
 }
 
@@ -301,13 +335,110 @@ body {
   box-shadow: 0 2px 0 #99364f, 0 9px 20px rgb(79 18 38 / 0.2);
 }
 
+.home-button:active {
+  box-shadow: 0 2px 0 #a66224, 0 9px 20px rgb(83 40 13 / 0.2);
+}
+
 .shop-button:focus-visible,
 .multiplayer-button:focus-visible,
 .leaderboard-button:focus-visible,
+.home-button:focus-visible,
 .shop-close-button:focus-visible,
 .shop-item:focus-visible {
   outline: 4px solid #f8e46d;
   outline-offset: 4px;
+}
+
+.home-dialog {
+  width: min(880px, calc(100vw - 24px), max(280px, calc((100dvh - 168px) * 1.77)));
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: clamp(10px, min(2vw, 3dvh), 20px);
+  border: 3px solid #633c24;
+  border-radius: 19px;
+  background: #f9e9c9;
+  color: #482b1d;
+  box-shadow: 0 16px 55px rgb(34 19 10 / 0.4);
+}
+
+.home-dialog::backdrop {
+  background: rgb(25 36 27 / 0.65);
+}
+
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.home-header h2 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 34px);
+  line-height: 1.05;
+}
+
+.home-dialog button {
+  min-height: 40px;
+  padding: 5px 8px;
+  border: 2px solid #bd945c;
+  border-radius: 8px;
+  background: #fff6e0;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(13px, 2.5vw, 16px);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.home-dialog button:hover {
+  background: #ffe6ac;
+}
+
+.home-dialog button:focus-visible {
+  outline: 3px solid #835329;
+  outline-offset: 2px;
+}
+
+.home-dialog .home-back-button {
+  padding-inline: 12px;
+}
+
+.home-scene {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #88603e;
+  border-radius: 12px;
+  background: #a96737;
+}
+
+.home-scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#homeCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.home-activities {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.home-status {
+  margin: 8px 2px 0;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
 }
 
 .shop-image {
