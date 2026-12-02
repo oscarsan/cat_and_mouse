@@ -228,6 +228,18 @@ body {
   outline-offset: 5px;
 }
 
+.main-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(360px, calc(100% - 24px));
+}
+
+.main-actions .start-button {
+  min-width: 0;
+  padding: 0 8px;
+}
+
 .menu-actions,
 .play-actions {
   display: flex;
@@ -265,13 +277,16 @@ body {
 }
 
 .home-button {
+  width: 100%;
+  height: auto;
+  min-height: 62px;
   align-content: center;
   gap: 2px;
   background: #edab49;
   color: #422713;
   box-shadow: 0 7px 0 #a66224, 0 16px 30px rgb(83 40 13 / 0.24);
   font: inherit;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 900;
 }
 
